@@ -47,7 +47,15 @@ button{font:600 15px Inter,sans-serif;padding:10px 14px;min-height:44px;border-r
 <main>
 <section>
   <h2>Seu consumo</h2>
-  <label for="kwh">Consumo do mês (kWh) <span class="hint">leitura atual − leitura anterior</span></label>
+  <p class="hint" style="margin:0">Digite os números do relógio (medidor) para estimar o consumo do mês.</p>
+  <div class="two">
+    <div><label for="la">Leitura anterior <span class="hint">está na última conta</span></label><input id="la" type="number" inputmode="decimal" placeholder="ex.: 15017"></div>
+    <div><label for="lh">Leitura de hoje <span class="hint">número do relógio agora</span></label><input id="lh" type="number" inputmode="decimal" placeholder="ex.: 15120"></div>
+    <div><label for="da">Data da leitura anterior</label><input id="da" type="date"></div>
+    <div><label for="dc">Dias do ciclo <span class="hint">em geral 28 a 33</span></label><input id="dc" type="number" inputmode="numeric" value="30"></div>
+  </div>
+  <p class="sub" id="proj"></p>
+  <label for="kwh">Consumo do mês (kWh) <span class="hint">calculado pelas leituras, ou digite direto</span></label>
   <input id="kwh" type="number" inputmode="decimal" min="0" value="159">
   <div class="two">
     <div><label for="fase">Ligação</label>
@@ -112,6 +120,26 @@ function calc(){
   try{const s={};ids.forEach(k=>s[k]=$(k).value);localStorage.setItem('calcluz',JSON.stringify(s))}catch(e){}
 }
 ids.forEach(k=>$(k).addEventListener('input',calc));
+const lk=['la','lh','da','dc'];
+try{const s=JSON.parse(localStorage.getItem('calcluz_l')||'{}');lk.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+function leituras(){
+  try{const s={};lk.forEach(k=>s[k]=$(k).value);localStorage.setItem('calcluz_l',JSON.stringify(s))}catch(e){}
+  const a=parseFloat($('la').value),h=parseFloat($('lh').value);
+  if(isNaN(a)||isNaN(h)){$('proj').textContent='';return}
+  if(h<a){$('proj').textContent='A leitura de hoje está menor que a anterior. Confira os números.';return}
+  const usado=h-a,ciclo=Math.max(1,parseFloat($('dc').value)||30);
+  let txt=`Consumido até agora: ${usado.toLocaleString('pt-BR')} kWh.`,est=usado;
+  if($('da').value){
+    const [y,m,d]=$('da').value.split('-').map(Number);
+    const hoje=new Date();hoje.setHours(0,0,0,0);
+    const dias=Math.round((hoje-new Date(y,m-1,d))/864e5);
+    if(dias>0){const pd=usado/dias;est=Math.round(pd*Math.max(ciclo,dias));
+      txt+=` São ${dias} dia(s), média de ${pd.toLocaleString('pt-BR',{maximumFractionDigits:1})} kWh/dia. Estimativa para ${Math.max(ciclo,dias)} dias: ${est.toLocaleString('pt-BR')} kWh.`}
+  }
+  $('proj').textContent=txt;$('kwh').value=est;calc();
+}
+lk.forEach(k=>$(k).addEventListener('input',leituras));
+leituras();
 $('rst').addEventListener('click',()=>{ids.forEach(k=>$(k).value=def[k]);calc()});
 calc();
 }
